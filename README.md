@@ -9,12 +9,31 @@ moving a company off a legacy system. Apache-2.0.
 | [`packages/cli`](packages/cli) | [`@userelay/cli`](https://www.npmjs.com/package/@userelay/cli) | The same verbs from a terminal or from CI |
 
 ```bash
-npm install @userelay/sdk
-npm install -g @userelay/cli
+npm install @userelay/sdk       # a library: import it
+npm install -g @userelay/cli    # a command: `relay`
 ```
 
 Relay's backend is private; these two packages are not. They are a typed way to
-call an HTTP API you already have a key for.
+call an HTTP API you already have a key for. They do the same things, so pick
+by where you are working: the SDK inside your own product or scripts, the CLI
+at a terminal or in CI.
+
+## Try it
+
+You need an account on a Relay deployment and an API key from Settings in its
+console. Then, with nothing real at stake:
+
+```bash
+export RELAY_BASE_URL=https://relaymesh.io   # your deployment
+pbpaste | relay login                        # reads the key from stdin
+
+relay runs start --source salesforce --dest attio --watch
+```
+
+That runs a whole migration against Relay's built-in demo orgs: it reads both
+sides, plans the mapping, rehearses it, and stops for a person to approve. The
+[CLI README](packages/cli) carries on from there, and the
+[SDK README](packages/sdk) does the same from code.
 
 ## Working on them
 
@@ -25,7 +44,8 @@ npm test
 ```
 
 An npm workspace. The SDK has zero runtime dependencies and targets Node 18+;
-the CLI depends on the SDK and on `commander`. Both build with `tsc`.
+the CLI depends on the SDK and on `commander`, which needs Node 20+. Both build
+with `tsc`.
 
 ## Releases
 
