@@ -21,7 +21,7 @@ at a terminal or in CI.
 ## Try it
 
 You need an account on a Relay deployment and an API key from Settings in its
-console. Then, with nothing real at stake:
+console. Then, against demo data:
 
 ```bash
 export RELAY_BASE_URL=https://relaymesh.io   # your deployment
@@ -32,8 +32,9 @@ relay runs start --source salesforce --dest attio --watch
 
 That runs a whole migration against Relay's built-in demo orgs: it reads both
 sides, plans the mapping, rehearses it, and stops for a person to approve. The
-[CLI README](packages/cli) carries on from there, and the
-[SDK README](packages/sdk) does the same from code.
+[CLI README](packages/cli) carries on from there. The
+[SDK README](packages/sdk) does the same from code; it takes the key from
+`RELAY_API_KEY`, not from `relay login`.
 
 ## Working on them
 

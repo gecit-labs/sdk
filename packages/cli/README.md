@@ -39,7 +39,8 @@ relay runs start --source salesforce --dest attio --watch
 
 It scouts both sides, plans the mapping, rehearses it, and then stops at the
 approval gate and prints what it is waiting for. `--watch` keeps following
-until the run finishes; Ctrl+C stops the watching, not the run.
+until the run finishes, so carry on in a second terminal, or press Ctrl+C: that
+stops the watching, not the run.
 
 Read the plan before you answer it:
 
@@ -56,9 +57,10 @@ relay runs reject run-2026... --note "the stage mapping is wrong"
 ```
 
 Both need a key minted with the `runs:approve` scope. Ordinary keys can start
-migrations, read the plan and answer questions about fields, but not sign off:
-a run waiting at the gate treats any answer as the decision, so `reply` needs
-that scope there too.
+migrations, read the plan and answer questions about fields, but not sign off.
+At the gate, use `approve` or `reject`: `reply` and `tell` need the same scope
+there, and anything the gate can't read as one or the other leaves the run
+waiting.
 
 After approval the run carries on to the end. `relay runs show` is where you
 see what each stage did. A run that says `completed` finished; whether the
@@ -67,7 +69,10 @@ result is what you wanted is still yours to check.
 ## Your own systems
 
 ```bash
-relay creds put sf/readonly --system salesforce --username svc-migration@acme.com < password.txt
+# One login per system. The secret is read from stdin; add --token if it is an
+# API token rather than a password.
+pbpaste | relay creds put sf/readonly --system salesforce --username svc-migration@acme.com
+pbpaste | relay creds put attio/readonly --system attio --username ops@acme.com
 
 relay runs start --live \
   --source salesforce --source-url https://acme.my.salesforce.com --source-credential sf/readonly \
@@ -90,10 +95,13 @@ relay runs reply run-2026... "skip Deal_Registration__c"   # answer what it aske
 relay runs tell run-2026... skip the custom objects        # say something to a working run
 relay runs pause run-2026...
 relay runs resume run-2026...
-relay runs stop run-2026...                                # stop now; anything written is rolled back
+relay runs stop run-2026...                                # stop a working run; anything written is rolled back
 relay credits
 relay usage run-2026...
 ```
+
+`stop` takes effect at the run's next checkpoint, so it is for a run that is
+working. End one that is waiting at the gate with `reject`.
 
 Everything goes over HTTP through [`@userelay/sdk`](../sdk).
 

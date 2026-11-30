@@ -11,11 +11,12 @@ Zero runtime dependencies. Node 18+.
 ## Configure
 
 ```bash
-RELAY_API_KEY=relay_sk_...            # Settings → API keys, in the console
-RELAY_BASE_URL=https://relaymesh.io   # your deployment
+export RELAY_API_KEY=relay_sk_...            # Settings → API keys, in the console
+export RELAY_BASE_URL=https://relaymesh.io   # your deployment
 ```
 
-Or pass both to the constructor. There is no default host — it throws if the
+Or pass both to the constructor. A key stored with `relay login` is the CLI's
+own; the SDK does not read it. There is no default host — it throws if the
 base URL is unset, rather than sending your key somewhere you didn't choose.
 
 ## Try it on demo data
@@ -39,7 +40,8 @@ for await (const event of relay.runs.watch(run.runId)) {
     console.log(`Finished: ${event.status}`);
     break;
   }
-  if (event.type !== "run") continue;
+  if (event.type === "error") throw new Error(event.message);
+  if (event.type === "gone") throw new Error(`Run ${event.runId} no longer exists.`);
 
   console.log(event.record.status, "-", event.view.headline);
 
@@ -53,9 +55,14 @@ for await (const event of relay.runs.watch(run.runId)) {
 ```
 
 `create()` returns as soon as the run is queued. `watch()` reconnects on its
-own and ends only when the run does, so while a run is waiting on a person the
-loop above simply waits with it. Every event carries the whole run state rather
-than a delta, so a reconnect can't miss a transition.
+own, and every event carries the whole run state rather than a delta, so a
+reconnect can't miss a transition. It ends on `done`, when the run reaches a
+final status, and also on `gone` or `error`, which is why the loop handles all
+three.
+
+While a run is waiting on a person, the loop waits with it. The decision comes
+from somewhere else — the console, `relay runs approve`, or another process —
+and the loop carries on when it lands.
 
 To stop watching without stopping the run, pass `{ signal }` and abort it.
 `relay.runs.stop(id)` is what stops the run.
@@ -70,17 +77,24 @@ There are two kinds of rest, and they are not the same permission:
 | `awaiting-input` | a sign-in, or a question about a field | yes |
 | `awaiting-approval` | someone to approve the plan | no — needs `runs:approve` |
 
+A run can also rest because its balance ran out. That one has no question to
+answer: see Credits.
+
+Answer a question with `answer()`:
+
 ```ts
 const question = event.view.pendingQuestion;
-if (question) {
+if (question && event.record.status === "awaiting-input") {
   const reply = await askSomeone(question.question, question.options); // your UI, your pager
   await relay.runs.answer(run.runId, reply, question.id);
 }
 ```
 
-Don't answer in a loop. At the gate any answer is the decision, and `"yes"` is
-an approval: code that replies `"yes"` to whatever is pending approves
-migrations nobody read.
+Settle the gate with `approve()` or `reject()`, and nothing else. The gate
+reads a reply only as approve or reject; any other text is not a decision and
+leaves the run waiting. And don't answer in a loop: `"yes"` is an approval, so
+code that replies `"yes"` to whatever is pending approves migrations nobody
+read.
 
 Approval is deliberately a separate scope, which is not in the default set:
 
@@ -101,8 +115,8 @@ a migration, watch it, read the plan and answer questions about fields.
 
 ## When it finishes
 
-The stream ends with a `done` event carrying the final status: `completed`,
-`failed`, `rejected` or `aborted`.
+A finished run ends the stream with a `done` event carrying its final status:
+`completed`, `failed`, `rejected` or `aborted`.
 
 ```ts
 const { record, view } = await relay.runs.get(run.runId);
@@ -133,14 +147,15 @@ const run = await relay.runs.create({
 });
 ```
 
-`live` points the agents at real orgs. Both sides need an `https` entry URL and
-a stored login (see Credentials), and the deployment has to be set up for live
-runs. While it works, someone may need to clear an SSO or MFA prompt: when
+`live` points the agents at real orgs. Each side needs an `https` entry URL and
+its own stored login (see Credentials), and the deployment has to be set up for
+live runs. While it works, someone may need to clear an SSO or MFA prompt: when
 `event.liveViewUrl` is set, hand that URL to a person.
 
 A live run still only rehearses unless it was created with `execute: true`.
-That asks for a run that can write; it approves nothing. Nothing reaches the
-destination until someone holding `runs:approve` approves the plan.
+That asks for a run that can write, and is checked against your credit balance
+when the run is created; it approves nothing. Nothing reaches the destination
+until someone holding `runs:approve` approves the plan.
 
 ## Errors
 
@@ -172,12 +187,21 @@ balance rests instead of failing — top up and call `relay.runs.resume(id)`.
 ## Credentials
 
 ```ts
+const { SF_PASSWORD, ATTIO_TOKEN } = process.env;
+if (!SF_PASSWORD || !ATTIO_TOKEN) throw new Error("Set SF_PASSWORD and ATTIO_TOKEN first.");
+
 await relay.credentials.put("sf/readonly", {
   system: "salesforce",
   username: "svc-migration@acme.com",
-  password: process.env.SF_PASSWORD,
+  password: SF_PASSWORD,
+});
+await relay.credentials.put("attio/readonly", {
+  system: "attio",
+  token: ATTIO_TOKEN, // or `password`, whichever that system signs in with
 });
 ```
+
+One login per system, stored under the path a run names in `credentialPath`.
 
 Needs `credentials:write`. Secrets can't be read back; there is no endpoint
 that unseals one.
