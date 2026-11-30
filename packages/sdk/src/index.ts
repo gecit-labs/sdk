@@ -3,21 +3,22 @@
  *
  *     import { Relay, approvalCard } from "@userelay/sdk";
  *
- *     const relay = new Relay({ apiKey: process.env.RELAY_API_KEY });
+ *     const relay = new Relay(); // RELAY_API_KEY and RELAY_BASE_URL
  *
+ *     // A fixture run reads the built-in demo orgs and touches nothing real.
  *     const run = await relay.runs.create({
- *       mode: "live",
- *       source: { system: "salesforce", orgLabel: "Acme prod",
- *                 entryUrl: "https://acme.my.salesforce.com", credentialPath: "sf/readonly" },
- *       dest:   { system: "attio", orgLabel: "Acme Attio" },
+ *       mode: "fixture",
+ *       source: { system: "salesforce", orgLabel: "Demo Salesforce" },
+ *       dest:   { system: "attio", orgLabel: "Demo Attio" },
  *     });
  *
  *     for await (const event of relay.runs.watch(run.runId)) {
  *       if (event.type !== "run") continue;
- *       if (event.liveViewUrl) notifyOnCall(event.liveViewUrl);
  *       const card = approvalCard(event);
- *       if (card) console.log("cutover estimate:", card.estimate);
+ *       if (card) console.log(card.summary); // the plan, for a person to read
  *     }
+ *
+ * A `live` run needs an https `entryUrl` on both sides; see the README.
  *
  * ── Zero runtime dependencies ───────────────────────────────────────────────
  *
